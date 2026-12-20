@@ -300,7 +300,8 @@ end
 local function startThrow(charge: number)
 	phase = "Result" -- blocks input while we ask the server
 	chargeBar.Visible = false
-	local ok, reply = pcall(BeginThrow.InvokeServer, BeginThrow, charge)
+	local ok, result = pcall(BeginThrow.InvokeServer, BeginThrow, charge)
+	local reply: any = result
 	if not ok or not reply or not reply.ok then
 		Hud.notify(if ok and reply then reply.message else "Couldn't throw, try again", "error")
 		phase = "Idle"
@@ -334,9 +335,9 @@ local function startThrow(charge: number)
 	trail.Parent = rockPart
 
 	flight = {
-		throwId = reply.throwId,
-		power = reply.power,
-		rock = reply.rock,
+		throwId = reply.throwId :: number,
+		power = reply.power :: number,
+		rock = reply.rock :: number,
 		charge = charge,
 		started = os.clock(),
 		touchTimes = { Config.Throw.FlightTime },

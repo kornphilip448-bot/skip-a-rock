@@ -112,7 +112,7 @@ local function nearThrowSpot(player: Player): boolean
 	return flat.Magnitude <= Config.ThrowRange
 end
 
-BeginThrowRemote.OnServerInvoke = function(player: Player, charge: any)
+BeginThrowRemote.OnServerInvoke = function(player: Player, charge: any): any
 	local data = Data.get(player)
 	if not data then
 		return { ok = false, message = "Still loading..." }
@@ -163,7 +163,7 @@ end
 
 local leaderboardDirty: { [number]: number } = {}
 
-FinishThrowRemote.OnServerInvoke = function(player: Player, throwId: any, taps: any)
+FinishThrowRemote.OnServerInvoke = function(player: Player, throwId: any, taps: any): any
 	local data = Data.get(player)
 	local throw = pending[player]
 	pending[player] = nil
@@ -338,7 +338,7 @@ RedeemRemote.OnServerInvoke = function(player: Player, code: any)
 	if not data or type(code) ~= "string" then
 		return false, "Invalid code"
 	end
-	local upper = string.upper(string.gsub(code, "%s", ""))
+	local upper = string.upper((string.gsub(code, "%s", "")))
 	local reward = Config.Codes[upper]
 	if not reward then
 		return false, "That code doesn't exist"
