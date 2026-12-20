@@ -28,6 +28,10 @@ To try it with friends in Studio: **Test → Clients and Servers → 2 Players �
 3. **Game passes:** create them in the Creator Dashboard (2x Coins, 2x Power, Auto Train, Lucky Charm, Big Aquarium), then paste their IDs into `src/shared/Config.luau` → `Config.GamePasses`.
 4. Test on **mobile**: Studio → Test → Device emulator (most Roblox players are on phones).
 
+## Thumbnail & icon
+Ready to upload in **`art/`**: `thumbnail-1920x1080.png` (Creator Dashboard → your game → Places → Thumbnails) and `icon-512.png` (→ Icon).
+They're hand-built vector art (`art/*.html`), so you can edit text or colors and re-export them, with no AI image generator involved.
+
 ## Changing the game
 Every number lives in **`src/shared/Config.luau`**: zones, rocks, creatures, income, prices, pads, rebirth cost, event timing, codes and game pass IDs. Change a number, rebuild, and play.
 
