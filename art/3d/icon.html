@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@700&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; background: #000; }
+  #art { position: relative; width: 512px; height: 512px; overflow: hidden; }
+  #stage canvas { display: block; }
+  svg.txt { position: absolute; left: 0; top: 0; overflow: visible; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./node_modules/three/build/three.module.js", "three/addons/": "./node_modules/three/examples/jsm/" } }
+</script>
+</head>
+<body>
+<div id="art">
+  <div id="stage"></div>
+  <svg class="txt" width="512" height="512" viewBox="0 0 512 512">
+    <style>text { font-family: 'Fredoka', sans-serif; font-weight: 700; paint-order: stroke fill; stroke-linejoin: round; }</style>
+    <g transform="translate(440 110) rotate(12)">
+      <text x="0" y="0" font-size="92" text-anchor="middle" fill="#FF3B3B" stroke="#3A0000" stroke-width="14">!!</text>
+    </g>
+  </svg>
+</div>
+<script type="module">
+import { THREE, setup, skyTexture, avatar, rock, ocean, galaxyWhale, splashCrown, render } from './common.js';
+
+const { scene, camera, composer } = setup(512, 512, { fov: 40, bloom: 0.5 });
+scene.background = skyTexture('#1f9bff', '#c6efff');
+scene.fog = new THREE.Fog(0xc6efff, 120, 500);
+
+const sea = ocean([
+  { to: 0.05, color: '#46d6c8' }, { to: 0.15, color: '#2fa8e8' }, { to: 0.4, color: '#2a6ad8' }, { to: 1.0, color: '#6a46d0' },
+]);
+sea.scale.set(1200, 600, 1); sea.position.set(0, 0, -290); scene.add(sea);
+
+// Character close-up, holding the glowing rock up next to the face
+const kid = avatar({
+  throwArm: [-0.2, 0, 2.5],
+  backArm: [0.2, 0, -0.25],
+  torso: [0, 0, 0],
+  head: [0.05, -0.15, 0.06],
+});
+kid.position.set(-0.9, 0, 0);
+kid.rotation.y = 0.25;
+scene.add(kid);
+kid.updateMatrixWorld(true);
+const hand = kid.userData.throwArm.children[1].getWorldPosition(new THREE.Vector3());
+const r = rock(0xffd23f, 1.1);
+r.position.copy(hand).add(new THREE.Vector3(0.1, 0.75, 0.2));
+r.rotation.set(0.5, 0.3, -0.3);
+r.scale.setScalar(0.7);
+scene.add(r);
+const glint = new THREE.PointLight(0xffd23f, 6, 5, 1.5);
+glint.position.copy(r.position).add(new THREE.Vector3(0, 0, 0.8));
+scene.add(glint);
+
+// Whale breaching behind
+const whale = galaxyWhale();
+whale.position.set(8, 5.5, -30);
+whale.rotation.set(0.1, -0.5, 0.65);
+whale.scale.setScalar(1.9);
+scene.add(whale);
+const sp = splashCrown(5, 20, 3.5); sp.position.set(6, 0, -30); scene.add(sp);
+
+camera.position.set(0.9, 5.1, 8.6);
+camera.lookAt(1.5, 4.7, -2);
+await document.fonts.load('700 92px Fredoka');
+await render(composer);
+</script>
+</body>
+</html>

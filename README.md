@@ -30,7 +30,7 @@ To try it with friends in Studio: **Test → Clients and Servers → 2 Players �
 
 ## Thumbnail & icon
 Ready to upload in **`art/`**: `thumbnail-1920x1080.png` (Creator Dashboard → your game → Places → Thumbnails) and `icon-512.png` (→ Icon).
-They're hand-built vector art (`art/*.html`), so you can edit text or colors and re-export them, with no AI image generator involved.
+They're real 3D scenes built in code (Three.js, in `art/3d/`) in the style of the top simulator thumbnails: a big avatar, a huge number, a rainbow rarity word and the payoff creature. No AI image generator is involved. To change and re-export: `cd art/3d && npm install`, serve the folder (`python3 -m http.server 8765`), then `node shot.js thumbnail.html out.png 1920 1080` (needs Playwright).
 
 ## Changing the game
 Every number lives in **`src/shared/Config.luau`**: zones, rocks, creatures, income, prices, pads, rebirth cost, event timing, codes and game pass IDs. Change a number, rebuild, and play.

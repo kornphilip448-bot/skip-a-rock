@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@700&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; background: #000; }
+  #art { position: relative; width: 1920px; height: 1080px; overflow: hidden; }
+  #stage canvas { display: block; }
+  .t { position: absolute; font-family: 'Fredoka', sans-serif; font-weight: 700; line-height: 1; white-space: nowrap;
+       paint-order: stroke fill; -webkit-text-stroke: 0; }
+  svg.txt { position: absolute; left: 0; top: 0; overflow: visible; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./node_modules/three/build/three.module.js", "three/addons/": "./node_modules/three/examples/jsm/" } }
+</script>
+</head>
+<body>
+<div id="art">
+  <div id="stage"></div>
+  <!-- Text overlays are SVG so the thick outlines stay crisp -->
+  <svg class="txt" width="1920" height="1080" viewBox="0 0 1920 1080">
+    <defs>
+      <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#FFF36B"/><stop offset="0.55" stop-color="#FFC21A"/><stop offset="1" stop-color="#FF8A00"/>
+      </linearGradient>
+      <linearGradient id="rainbow" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="#FF4F7B"/><stop offset="0.2" stop-color="#FFB13B"/><stop offset="0.4" stop-color="#FFF15A"/>
+        <stop offset="0.6" stop-color="#4FFF8A"/><stop offset="0.8" stop-color="#4FC3FF"/><stop offset="1" stop-color="#C77DFF"/>
+      </linearGradient>
+      <linearGradient id="cyan" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#7DF3FF"/>
+      </linearGradient>
+    </defs>
+    <style>
+      text { font-family: 'Fredoka', sans-serif; font-weight: 700; paint-order: stroke fill; stroke-linejoin: round; }
+    </style>
+    <!-- Big number (the hook) -->
+    <g transform="translate(60 175) rotate(-4)">
+      <text x="0" y="0" font-size="150" fill="url(#gold)" stroke="#2B1600" stroke-width="26">1,000,000m!</text>
+    </g>
+    <!-- Rarity word over the creature -->
+    <g transform="translate(1500 190) rotate(5)">
+      <text x="0" y="0" font-size="112" text-anchor="middle" fill="url(#rainbow)" stroke="#1E0A3C" stroke-width="22">MYTHIC</text>
+    </g>
+    <!-- The mechanic -->
+    <g transform="translate(1180 930) rotate(-6)">
+      <text x="0" y="0" font-size="92" text-anchor="middle" fill="url(#cyan)" stroke="#06324A" stroke-width="18">PERFECT!</text>
+    </g>
+  </svg>
+</div>
+<script type="module">
+import { THREE, setup, skyTexture, avatar, rock, splashRing, ocean, galaxyWhale, splashCrown, dock, render } from './common.js';
+
+const W = 1920, H = 1080;
+const { scene, camera, composer } = setup(W, H, { fov: 45, bloom: 0.45 });
+scene.background = skyTexture('#1f9bff', '#c6efff');
+scene.fog = new THREE.Fog(0xc6efff, 220, 700);
+
+const sea = ocean([
+  { to: 0.04, color: '#46d6c8' },
+  { to: 0.10, color: '#2fa8e8' },
+  { to: 0.20, color: '#2a6ad8' },
+  { to: 0.45, color: '#3a3cb4' },
+  { to: 1.0, color: '#7a46d0' },
+]);
+sea.scale.set(2000, 900, 1);
+sea.position.set(0, 0, -440);
+scene.add(sea);
+
+// Dock in the bottom-left corner
+const d = dock(8, 16);
+d.position.set(-8, 0.5, 4);
+d.rotation.y = 0.35;
+scene.add(d);
+
+// Thrower: faces the camera three-quarters, arm flung out toward the water on the right
+const kid = avatar({
+  throwArm: [-0.4, 0, 1.75],
+  backArm: [0.35, 0, -0.5],
+  legL: [0.3, 0, 0.05],
+  legR: [-0.35, 0, -0.05],
+  torso: [0.05, 0, -0.08],
+  head: [-0.05, 0.25, 0.05],
+});
+kid.position.set(-7.4, 0.75, 3.5);
+kid.rotation.y = 0.75;
+scene.add(kid);
+
+// Skip path from the hand out to the whale
+const touches = [
+  new THREE.Vector3(-1.5, 0, -6),
+  new THREE.Vector3(4, 0, -16),
+  new THREE.Vector3(9, 0, -28),
+  new THREE.Vector3(13.5, 0, -42),
+  new THREE.Vector3(17.5, 0, -57),
+  new THREE.Vector3(21, 0, -72),
+];
+kid.updateMatrixWorld(true);
+const hand = kid.userData.throwArm.children[1].getWorldPosition(new THREE.Vector3());
+const pts = [hand];
+let prev = hand;
+touches.forEach((t, i) => {
+  const mid = prev.clone().lerp(t, 0.5);
+  mid.y = i === 0 ? 6.2 : 3.4 * Math.pow(0.8, i);
+  pts.push(mid, t.clone().setY(0.15));
+  prev = t;
+});
+const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.25);
+scene.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 500, 0.12, 10, false), new THREE.MeshBasicMaterial({ color: 0xfff07a })));
+scene.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 500, 0.32, 10, false),
+  new THREE.MeshBasicMaterial({ color: 0xffb800, transparent: true, opacity: 0.25 })));
+
+// The rock, mid-air on the second hop, close to camera
+const r = rock(0xffd23f, 2.0);
+r.position.copy(curve.getPoint(0.24)).add(new THREE.Vector3(0, 0.2, 0));
+r.rotation.set(0.35, 0.5, -0.25);
+r.scale.setScalar(0.95);
+scene.add(r);
+
+touches.forEach((t, i) => {
+  const radius = 2.4 * Math.pow(0.85, i);
+  const gold = i === 1;
+  const ring = splashRing(radius, gold ? 0xffe14d : 0xffffff, 0.08);
+  ring.position.copy(t).setY(0.08); scene.add(ring);
+  const outer = splashRing(radius * 1.6, gold ? 0xffe14d : 0xffffff, 0.04, 0.5);
+  outer.position.copy(t).setY(0.06); scene.add(outer);
+});
+const crown = splashCrown(1.6, 14, 1.6);
+crown.position.copy(touches[1]);
+scene.add(crown);
+
+// The payoff: Galaxy Whale breaching on the right
+const whale = galaxyWhale();
+whale.position.set(30, 10, -78);
+whale.rotation.set(0.1, -0.35, 0.62);
+whale.scale.setScalar(3.4);
+scene.add(whale);
+const bigSplash = splashCrown(9, 24, 6);
+bigSplash.position.set(24, 0, -76);
+scene.add(bigSplash);
+const glow = new THREE.PointLight(0xff8ae0, 300, 60, 1.8);
+glow.position.set(26, 16, -60);
+scene.add(glow);
+
+const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, emissive: 0xffffff, emissiveIntensity: 0.2 });
+for (const [x, y, z, s] of [[-90, 70, -330, 12], [10, 85, -420, 13], [-20, 40, -300, 7]]) {
+  const cloud = new THREE.Group();
+  for (const [dx, dy, ds] of [[0, 0, 1], [1.2, 0.3, 0.8], [-1.1, 0.1, 0.75], [0.4, 0.7, 0.7]]) {
+    const puff = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), cloudMat);
+    puff.position.set(dx * s, dy * s, 0); puff.scale.setScalar(ds * s); cloud.add(puff);
+  }
+  cloud.position.set(x, y, z); scene.add(cloud);
+}
+
+await document.fonts.load('700 120px Fredoka');
+
+camera.position.set(-0.5, 5.2, 18.5);
+camera.lookAt(4.5, 5.6, -30);
+await render(composer);
+</script>
+</body>
+</html>
