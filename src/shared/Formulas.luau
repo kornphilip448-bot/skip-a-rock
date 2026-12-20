@@ -195,6 +195,25 @@ function Formulas.aquariumIncome(owned: { Owned }, slots: number): number
 	return total
 end
 
+-- What playtime gift `tier` gives right now. Shared so the menu shows the exact amount.
+-- Returns (amount, label): coins/power amount, or the luck multiplier.
+function Formulas.playtimeReward(tier: number, incomePerSecond: number, power: number): (number, string)
+	local r = Config.PlaytimeRewards[tier]
+	if not r then
+		return 0, "?"
+	end
+	if r.kind == "coins" then
+		local amount = math.floor(math.max(r.min or 0, incomePerSecond * (r.amount or 0)))
+		return amount, `🪙 {Formulas.format(amount)} Coins`
+	elseif r.kind == "power" then
+		local amount = math.floor(math.max(r.min or 0, power * (r.amount or 0)))
+		return amount, `💪 +{Formulas.format(amount)} Power`
+	elseif r.kind == "luck" then
+		return r.amount or 1, `🍀 x{r.amount} Luck for {math.floor((r.duration or 0) / 60)} min`
+	end
+	return 1, `🐠 {r.mutation or ""} {r.rarity} Creature`
+end
+
 -- 1234567 -> "1.23M"
 local suffixes = { "", "K", "M", "B", "T", "Qa", "Qi" }
 function Formulas.format(n: number): string

@@ -22,6 +22,10 @@ local windows: { [string]: { frame: Frame, content: ScrollingFrame, refresh: () 
 local toastHolder: Frame
 local tideBanner: TextLabel
 local lastSignature = ""
+local giftButton: TextButton
+local giftRows: { { tier: number, status: TextLabel } } = {}
+local boostLabel: TextLabel
+local lastReady = -1
 
 local KIND_COLORS = {
 	info = Ui.Colors.Blue,
@@ -244,6 +248,137 @@ local function refreshRebirth()
 	end)
 end
 
+-- Playtime gifts ----------------------------------------------------------------------
+local function playtimeElapsed(): number
+	local extras = state and state.extras
+	if not extras or type(extras.playtimeStart) ~= "number" then
+		return 0
+	end
+	return workspace:GetServerTimeNow() - extras.playtimeStart
+end
+
+local function giftClaimed(tier: number): boolean
+	local extras = state and state.extras
+	if not extras then
+		return false
+	end
+	for _, t in extras.claimed do
+		if t == tier then
+			return true
+		end
+	end
+	return false
+end
+
+local function clock(seconds: number): string
+	local s = math.max(0, math.ceil(seconds))
+	return string.format("%d:%02d", s // 60, s % 60)
+end
+
+local function readyGifts(): number
+	local elapsed = playtimeElapsed()
+	local count = 0
+	for tier, reward in Config.PlaytimeRewards do
+		if not giftClaimed(tier) and elapsed >= reward.minutes * 60 then
+			count += 1
+		end
+	end
+	return count
+end
+
+local function refreshGifts()
+	local w = windows.Gifts
+	clear(w.content)
+	table.clear(giftRows)
+	if not state then
+		return
+	end
+	local top = row(w.content, 0, 48)
+	top.BackgroundTransparency = 1
+	rowText(top, "A new gift every 5 minutes. Each one is better!", Ui.Colors.Yellow, 1)
+	local elapsed = playtimeElapsed()
+	for tier, reward in Config.PlaytimeRewards do
+		local _, label = Formulas.playtimeReward(tier, state.incomePerSecond, state.power)
+		local isFinal = tier == #Config.PlaytimeRewards
+		local r = row(w.content, tier, 64)
+		if isFinal then
+			r.BackgroundColor3 = Color3.fromRGB(110, 80, 20)
+		end
+		rowText(r, `{if isFinal then "👑" else "🎁"} {reward.minutes} min · {label}`, if isFinal then Ui.Colors.Yellow else Ui.Colors.White, 0.64)
+		if giftClaimed(tier) then
+			Ui.label({
+				Size = UDim2.new(0.3, 0, 1, -16),
+				Position = UDim2.new(1, -8, 0.5, 0),
+				AnchorPoint = Vector2.new(1, 0.5),
+				Text = "✅ Claimed",
+				TextColor3 = Ui.Colors.Green,
+				Parent = r,
+			})
+		elseif elapsed >= reward.minutes * 60 then
+			Ui.button({
+				Size = UDim2.new(0.3, 0, 1, -16),
+				Position = UDim2.new(1, -8, 0.5, 0),
+				AnchorPoint = Vector2.new(1, 0.5),
+				Color = Ui.Colors.Green,
+				Text = "CLAIM!",
+				Parent = r,
+			}, function()
+				invokeAndNotify("ClaimPlaytime", tier)
+			end)
+		else
+			local status = Ui.label({
+				Size = UDim2.new(0.3, 0, 1, -16),
+				Position = UDim2.new(1, -8, 0.5, 0),
+				AnchorPoint = Vector2.new(1, 0.5),
+				Text = `⏳ {clock(reward.minutes * 60 - elapsed)}`,
+				TextColor3 = Color3.fromRGB(180, 190, 220),
+				Parent = r,
+			})
+			table.insert(giftRows, { tier = tier, status = status })
+		end
+	end
+end
+
+-- Runs twice a second: countdowns, the menu badge and "gift ready" pop-ups.
+local function tickGifts()
+	if not state or not state.extras then
+		return
+	end
+	local elapsed = playtimeElapsed()
+	for _, entry in giftRows do
+		local reward = Config.PlaytimeRewards[entry.tier]
+		entry.status.Text = `⏳ {clock(reward.minutes * 60 - elapsed)}`
+	end
+	local ready = readyGifts()
+	if ready ~= lastReady then
+		if lastReady >= 0 and ready > lastReady then
+			Hud.notify("🎁 A playtime gift is ready! Open Gifts to claim it", "reward")
+		end
+		lastReady = ready
+		Ui.setText(giftButton, if ready > 0 then `🎁 Gifts ({ready})` else "🎁 Gifts")
+		giftButton.BackgroundColor3 = if ready > 0 then Ui.Colors.Green else Ui.Colors.Pink
+		if windows.Gifts.frame.Visible then
+			refreshGifts()
+		end
+	end
+	-- Next gift timer on the button when nothing is waiting
+	if ready == 0 then
+		for tier, reward in Config.PlaytimeRewards do
+			if not giftClaimed(tier) then
+				Ui.setText(giftButton, `🎁 {clock(reward.minutes * 60 - elapsed)}`)
+				break
+			end
+		end
+	end
+	-- Luck boost timer
+	local extras = state.extras
+	local boostLeft = (extras.boostEnds or 0) - workspace:GetServerTimeNow()
+	boostLabel.Visible = boostLeft > 0
+	if boostLeft > 0 then
+		boostLabel.Text = `🍀 x{extras.boostMult} Luck · {clock(boostLeft)}`
+	end
+end
+
 local function refreshCodes()
 	local w = windows.Codes
 	if w.content:FindFirstChild("CodeBox") then
@@ -329,7 +464,7 @@ function Hud.init(screen: ScreenGui)
 	-- Menu buttons (left side)
 	local menu = Ui.new("Frame", {
 		Name = "Menu",
-		Size = UDim2.fromOffset(130, 360),
+		Size = UDim2.fromOffset(130, 420),
 		Position = UDim2.new(0, 12, 0.5, 0),
 		AnchorPoint = Vector2.new(0, 0.4),
 		BackgroundTransparency = 1,
@@ -341,15 +476,17 @@ function Hud.init(screen: ScreenGui)
 	addWindow("Index", "📖 Creature Index", Ui.Colors.Yellow, refreshIndex)
 	addWindow("Rebirth", "🌟 Rebirth", Ui.Colors.Purple, refreshRebirth)
 	addWindow("Codes", "🎁 Codes", Ui.Colors.Pink, refreshCodes)
+	addWindow("Gifts", "🎁 Playtime Gifts", Ui.Colors.Green, refreshGifts)
 
 	for i, def in {
 		{ "Shop", "🛒 Shop", Ui.Colors.Green },
 		{ "Aquarium", "🐠 Tank", Ui.Colors.Blue },
 		{ "Index", "📖 Index", Ui.Colors.Yellow },
 		{ "Rebirth", "🌟 Rebirth", Ui.Colors.Purple },
-		{ "Codes", "🎁 Codes", Ui.Colors.Pink },
+		{ "Gifts", "🎁 Gifts", Ui.Colors.Pink },
+		{ "Codes", "🔑 Codes", Ui.Colors.Pink },
 	} do
-		Ui.button({
+		local button = Ui.button({
 			Size = UDim2.new(1, 0, 0, 54),
 			Color = def[3] :: Color3,
 			Text = def[2] :: string,
@@ -358,7 +495,21 @@ function Hud.init(screen: ScreenGui)
 		}, function()
 			toggle(def[1] :: string)
 		end)
+		if def[1] == "Gifts" then
+			giftButton = button
+		end
 	end
+
+	boostLabel = Ui.label({
+		Name = "LuckBoost",
+		Size = UDim2.fromOffset(260, 34),
+		Position = UDim2.fromOffset(12, 166),
+		Text = "",
+		TextColor3 = Ui.Colors.Green,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Visible = false,
+		Parent = gui,
+	})
 
 	-- Toasts (top-center)
 	toastHolder = Ui.new("Frame", {
@@ -393,6 +544,7 @@ function Hud.init(screen: ScreenGui)
 			if left > 0 then
 				tideBanner.Text = `🌟 GOLDEN TIDE x{Config.GoldenTide.LuckMult} LUCK · {math.ceil(left)}s 🌟`
 			end
+			tickGifts()
 			task.wait(0.5)
 		end
 	end)
@@ -414,6 +566,7 @@ function Hud.update(newState: any)
 		tostring(nextRock ~= nil and state.coins >= nextRock.price),
 		tostring(state.coins >= state.rebirthCost),
 		Formulas.format(state.incomePerSecond),
+		if state.extras then #state.extras.claimed else 0,
 	}, "|")
 	if signature ~= lastSignature then
 		lastSignature = signature

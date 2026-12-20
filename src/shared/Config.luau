@@ -198,6 +198,37 @@ Config.Codes = {
 	SPLASH = { coins = 2_500 },
 } :: { [string]: { coins: number?, power: number? } }
 
+-- Playtime gifts: one unlocks every 5 minutes of play, each better than the last.
+-- They reset every time you join, so longer sessions pay off.
+--   coins:    `amount` seconds of your aquarium income (at least `min` coins)
+--   power:    `amount` x your current power (at least `min`)
+--   luck:     x`amount` luck for `duration` seconds
+--   creature: a guaranteed creature of `rarity` (with `mutation`) from the farthest zone you've reached
+export type PlaytimeReward = {
+	minutes: number,
+	kind: "coins" | "power" | "luck" | "creature",
+	amount: number?,
+	min: number?,
+	duration: number?,
+	rarity: string?,
+	mutation: string?,
+}
+
+Config.PlaytimeRewards = {
+	{ minutes = 5, kind = "coins", amount = 60, min = 100 },
+	{ minutes = 10, kind = "power", amount = 0.1, min = 20 },
+	{ minutes = 15, kind = "coins", amount = 180, min = 400 },
+	{ minutes = 20, kind = "luck", amount = 2, duration = 300 },
+	{ minutes = 25, kind = "coins", amount = 300, min = 1_000 },
+	{ minutes = 30, kind = "power", amount = 0.25, min = 100 },
+	{ minutes = 35, kind = "coins", amount = 600, min = 2_500 },
+	{ minutes = 40, kind = "luck", amount = 3, duration = 600 },
+	{ minutes = 45, kind = "coins", amount = 900, min = 6_000 },
+	{ minutes = 50, kind = "power", amount = 0.5, min = 300 },
+	{ minutes = 55, kind = "coins", amount = 1_500, min = 15_000 },
+	{ minutes = 60, kind = "creature", rarity = "Legendary", mutation = "Golden" },
+} :: { PlaytimeReward }
+
 Config.LeaderboardSize = 10
 Config.LeaderboardRefresh = 90
 

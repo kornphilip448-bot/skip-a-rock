@@ -38,6 +38,9 @@ end
 local profiles: { [Player]: PlayerData } = {}
 local dirty: { [Player]: boolean } = {}
 local stateRemote: RemoteEvent
+local getExtras: (Player) -> any = function()
+	return nil
+end
 local getMultipliers: (Player) -> (number, number, number, number) = function()
 	return 1, 1, 1, Config.AquariumSlots
 end
@@ -129,7 +132,12 @@ local function snapshot(player: Player, data: PlayerData)
 		powerMult = powerMult,
 		luckMult = luckMult,
 		rebirthCost = Formulas.rebirthCost(data.rebirths),
+		extras = getExtras(player),
 	}
+end
+
+function Data.setExtras(provider: (Player) -> any)
+	getExtras = provider
 end
 
 function Data.init(remote: RemoteEvent, multipliers: (Player) -> (number, number, number, number))

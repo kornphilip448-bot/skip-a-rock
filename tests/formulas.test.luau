@@ -81,6 +81,26 @@ check("income golden turtle", F.creatureIncome(owned[2]) == 30)
 check("best 2 slots", F.aquariumIncome(owned, 2) == 33, F.aquariumIncome(owned, 2))
 check("best slot order", F.bestSlots(owned, 1)[1] == 2)
 
+print("Playtime gifts")
+check("12 gifts", #Config.PlaytimeRewards == 12)
+for i = 2, #Config.PlaytimeRewards do
+	check(`gift {i} is 5 min after gift {i - 1}`, Config.PlaytimeRewards[i].minutes - Config.PlaytimeRewards[i - 1].minutes == 5)
+end
+local lastCoins = 0
+for i, r in Config.PlaytimeRewards do
+	if r.kind == "coins" then
+		local new = F.playtimeReward(i, 0, 10)
+		check(`coin gift {i} beats the last one (new player)`, new > lastCoins, new)
+		local scaled = F.playtimeReward(i, 1000, 10)
+		check(`coin gift {i} scales with income`, scaled >= 1000 * r.amount)
+		lastCoins = new
+	end
+end
+check("power gift uses floor for new players", F.playtimeReward(2, 0, 10) == 20)
+check("power gift scales", F.playtimeReward(2, 0, 10000) == 1000)
+local _, finalLabel = F.playtimeReward(12, 0, 10)
+check("final gift is a creature", string.find(finalLabel, "Legendary") ~= nil, finalLabel)
+
 print("Progression sanity (all-PERFECT, full charge)")
 for i, rock in Config.Rocks do
 	local maxFactor = 1 + rock.maxSkips * Config.Throw.PerfectBonus

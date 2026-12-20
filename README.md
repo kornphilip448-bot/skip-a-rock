@@ -18,6 +18,7 @@ To try it with friends in Studio: **Test → Clients and Servers → 2 Players �
 - Your best creatures go in your **Aquarium** and earn coins every second, even offline.
 - Stand on a **gym pad** and press **TRAIN** to gain Power. Better pads need more Power.
 - Buy better **rocks** in the Shop (more distance, more skips). **Rebirth** for a permanent multiplier.
+- **Playtime gifts:** a new gift unlocks every 5 minutes for the first hour (12 in total). Each is better than the last: coins that grow with your income, Power, luck boosts, and at 60 minutes a guaranteed **Golden Legendary** creature. Gifts reset when you rejoin, and the 🎁 button shows a countdown and how many are ready.
 - Every 10 minutes: **Golden Tide** gives the whole server x3 luck for 2 minutes.
 - Codes to try: `RELEASE`, `SKIPPY`, `SPLASH`.
 

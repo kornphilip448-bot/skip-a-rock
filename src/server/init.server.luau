@@ -39,6 +39,7 @@ local BuyRockRemote = remoteFunction("BuyRock")
 local RebirthRemote = remoteFunction("Rebirth")
 local RedeemRemote = remoteFunction("Redeem")
 local SellRemote = remoteFunction("SellExtras")
+local ClaimPlaytimeRemote = remoteFunction("ClaimPlaytime")
 remotes.Parent = ReplicatedStorage
 
 local map = MapBuilder.build()
@@ -54,6 +55,18 @@ local function goldenTideActive(): boolean
 end
 
 -- coinMult, powerMult, luckMult, aquariumSlots
+-- Playtime gift state (per session, resets on rejoin)
+type Session = { startedClock: number, startedServer: number, claimed: { [number]: boolean }, boostMult: number, boostEndsClock: number }
+local sessions: { [Player]: Session } = {}
+
+local function playtimeLuck(player: Player): number
+	local session = sessions[player]
+	if session and os.clock() < session.boostEndsClock then
+		return session.boostMult
+	end
+	return 1
+end
+
 local function multipliers(player: Player): (number, number, number, number)
 	local data = Data.get(player)
 	local rebirth = Formulas.rebirthMult(if data then data.rebirths else 0)
@@ -61,15 +74,40 @@ local function multipliers(player: Player): (number, number, number, number)
 	local power = rebirth * (if Monetization.has(player, "DoublePower") then 2 else 1)
 	local luck = (if Monetization.has(player, "LuckyCharm") then Config.LuckyCharmMult else 1)
 		* (if goldenTideActive() then Config.GoldenTide.LuckMult else 1)
+		* playtimeLuck(player)
 	local slots = Config.AquariumSlots + (if Monetization.has(player, "BigAquarium") then Config.AquariumPassSlots else 0)
 	return coin, power, luck, slots
 end
 
 Data.init(StateRemote, multipliers)
+Data.setExtras(function(player: Player)
+	local session = sessions[player]
+	if not session then
+		return nil
+	end
+	local claimed = {}
+	for tier in session.claimed do
+		table.insert(claimed, tier)
+	end
+	local boostLeft = math.max(0, session.boostEndsClock - os.clock())
+	return {
+		playtimeStart = session.startedServer,
+		claimed = claimed,
+		boostMult = session.boostMult,
+		boostEnds = workspace:GetServerTimeNow() + boostLeft,
+	}
+end)
 Monetization.init(Data.changed)
 
 -- Join / leave ----------------------------------------------------------------------
 local function onPlayerAdded(player: Player)
+	sessions[player] = {
+		startedClock = os.clock(),
+		startedServer = workspace:GetServerTimeNow(),
+		claimed = {},
+		boostMult = 1,
+		boostEndsClock = 0,
+	}
 	Monetization.load(player)
 	local data = Data.load(player)
 
@@ -381,6 +419,49 @@ SellRemote.OnServerInvoke = function(player: Player)
 	return true, `Sold {sold} creatures for {Formulas.format(math.floor(earned))} coins`
 end
 
+ClaimPlaytimeRemote.OnServerInvoke = function(player: Player, tier: any)
+	local data = Data.get(player)
+	local session = sessions[player]
+	if not data or not session or type(tier) ~= "number" then
+		return false, "Still loading..."
+	end
+	local reward = Config.PlaytimeRewards[tier]
+	if not reward then
+		return false, "That gift doesn't exist"
+	end
+	if session.claimed[tier] then
+		return false, "Already claimed!"
+	end
+	-- 2 seconds of slack for the client's clock
+	if os.clock() - session.startedClock < reward.minutes * 60 - 2 then
+		return false, "Not ready yet: keep playing! ⏳"
+	end
+
+	local coinMult, _, _, slots = multipliers(player)
+	local income = Formulas.aquariumIncome(data.creatures, slots) * coinMult
+	local amount, label = Formulas.playtimeReward(tier, income, data.power)
+	if reward.kind == "coins" then
+		data.coins += amount
+	elseif reward.kind == "power" then
+		data.power += amount
+	elseif reward.kind == "luck" then
+		-- A new boost replaces a weaker one and restarts the timer
+		session.boostMult = math.max(amount, if os.clock() < session.boostEndsClock then session.boostMult else 1)
+		session.boostEndsClock = os.clock() + (reward.duration or 0)
+	elseif reward.kind == "creature" then
+		local zone = Config.Zones[Formulas.zoneIndex(data.bestDistance)]
+		local creature = Formulas.creatureFor(zone.id, reward.rarity or "Legendary")
+		if not creature then
+			return false, "Couldn't find a creature, try again"
+		end
+		addCreature(player, { i = creature.id, m = reward.mutation })
+		label = `{creature.emoji} {reward.mutation or ""} {creature.name}`
+	end
+	session.claimed[tier] = true
+	Data.changed(player)
+	return true, `🎁 Gift claimed: {label}!`
+end
+
 PromptPassRemote.OnServerEvent:Connect(function(player: Player, passName: any)
 	if type(passName) == "string" then
 		Monetization.prompt(player, passName)
@@ -475,6 +556,7 @@ end)
 
 Players.PlayerRemoving:Connect(function(player)
 	pending[player] = nil
+	sessions[player] = nil
 	lastThrow[player] = nil
 	lastTrain[player] = nil
 	warnedPad[player] = nil
